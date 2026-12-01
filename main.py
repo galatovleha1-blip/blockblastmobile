@@ -1,43 +1,7 @@
-import json
-import math
-import os
 import random
 import flet as ft
 
 GRID_SIZE = 8
-
-THEMES = {
-    "Классика": {
-        "bg": "#161B2E",
-        "panel": "#202842",
-        "empty": "#2D3758",
-        "text": "#F5F8FF",
-        "muted": "#919EC0",
-        "accent": "#48C3FF",
-        "gold": "#FFD040",
-        "blocks": ["#FF5964", "#FFA630", "#FFD63A", "#38D982", "#36B9FF", "#767CFF", "#CC66FF"],
-    },
-    "Неон": {
-        "bg": "#0C0C14",
-        "panel": "#161624",
-        "empty": "#222236",
-        "text": "#FFFFFF",
-        "muted": "#8787AF",
-        "accent": "#00FFD5",
-        "gold": "#FFE600",
-        "blocks": ["#FF2A85", "#00F0FF", "#39FF14", "#FFBE0B", "#B5179E", "#FF6B35", "#4CC9F0"],
-    },
-    "Закат": {
-        "bg": "#261424",
-        "panel": "#381D34",
-        "empty": "#4A2744",
-        "text": "#FFF2EB",
-        "muted": "#C396A5",
-        "accent": "#FF825C",
-        "gold": "#FFD75A",
-        "blocks": ["#FF5E5B", "#FF9A52", "#FFCE54", "#ED5565", "#AC92EC", "#4FC1E9", "#A0D468"],
-    },
-}
 
 SHAPES = [
     [(0, 0)],
@@ -45,505 +9,417 @@ SHAPES = [
     [(0, 0), (1, 0)],
     [(0, 0), (0, 1), (0, 2)],
     [(0, 0), (1, 0), (2, 0)],
-    [(0, 0), (0, 1), (0, 2), (0, 3)],
-    [(0, 0), (1, 0), (2, 0), (3, 0)],
-    [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4)],
-    [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0)],
     [(0, 0), (0, 1), (1, 0), (1, 1)],
-    [(r, c) for r in range(3) for c in range(3)],
-    [(0, 0), (1, 0), (1, 1)],
-    [(0, 1), (1, 0), (1, 1)],
-    [(0, 0), (0, 1), (1, 0)],
-    [(0, 0), (0, 1), (1, 1)],
     [(0, 0), (1, 0), (2, 0), (2, 1)],
     [(0, 1), (1, 1), (2, 1), (2, 0)],
-    [(0, 0), (0, 1), (0, 2), (1, 0)],
-    [(0, 0), (0, 1), (0, 2), (1, 2)],
-    [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2)],
-    [(0, 2), (1, 2), (2, 0), (2, 1), (2, 2)],
-    [(0, 0), (0, 1), (0, 2), (1, 0), (2, 0)],
-    [(0, 0), (0, 1), (0, 2), (1, 2), (2, 2)],
-    [(0, 1), (1, 0), (1, 1), (1, 2)],
     [(0, 0), (0, 1), (0, 2), (1, 1)],
-    [(0, 0), (1, 0), (2, 0), (1, 1)],
-    [(0, 1), (1, 1), (2, 1), (1, 0)],
+    [(0, 1), (1, 0), (1, 1), (1, 2)],
     [(0, 0), (0, 1), (1, 1), (1, 2)],
     [(0, 1), (0, 2), (1, 0), (1, 1)],
+    [(0, 0), (0, 1), (0, 2), (1, 0), (2, 0)],
+    [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)],
 ]
 
-TRACKS = [
-    "Утренний бриз",
-    "Ночной космос",
-    "Тёплый дождь",
-    "Звёздная пыль",
+BLOCK_COLORS = [
+    "#FF595E",
+    "#FFCA3A",
+    "#8AC926",
+    "#1982C4",
+    "#9B5DE5",
+    "#FF924C",
 ]
 
-
-def load_save(path):
-    default = {
-        "best": 0,
-        "theme": "Классика",
-        "track_idx": 0,
-        "sound_on": True,
-        "show_ghost": True,
-    }
-    if os.path.exists(path):
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                default.update(data)
-        except Exception:
-            pass
-    return default
-
-
-def write_save(path, data):
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+LEVELS = [
+    {"level": 1, "title": "Разминка", "target_score": 250, "max_moves": 14, "preset": []},
+    {"level": 2, "title": "Уголки", "target_score": 350, "max_moves": 15, "preset": [(0, 0), (0, 7), (7, 0), (7, 7)]},
+    {"level": 3, "title": "Центр поля", "target_score": 450, "max_moves": 15, "preset": [(3, 3), (3, 4), (4, 3), (4, 4)]},
+    {"level": 4, "title": "Две полосы", "target_score": 550, "max_moves": 16, "preset": [(1, 2), (1, 3), (1, 4), (6, 3), (6, 4), (6, 5)]},
+    {"level": 5, "title": "Крест", "target_score": 650, "max_moves": 16, "preset": [(2, 3), (3, 2), (3, 3), (3, 4), (4, 3), (5, 3)]},
+    {"level": 6, "title": "Колонны", "target_score": 750, "max_moves": 17, "preset": [(1, 1), (2, 1), (3, 1), (4, 6), (5, 6), (6, 6)]},
+    {"level": 7, "title": "Ступеньки", "target_score": 850, "max_moves": 17, "preset": [(1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6)]},
+    {"level": 8, "title": "Рамка", "target_score": 950, "max_moves": 18, "preset": [(1, 1), (1, 2), (1, 5), (1, 6), (6, 1), (6, 2), (6, 5), (6, 6)]},
+    {"level": 9, "title": "Острова", "target_score": 1100, "max_moves": 18, "preset": [(0, 3), (0, 4), (3, 0), (4, 0), (3, 7), (4, 7), (7, 3), (7, 4)]},
+    {"level": 10, "title": "Юбилейный барьер", "target_score": 1250, "max_moves": 19, "preset": [(2, 2), (2, 5), (3, 3), (3, 4), (4, 3), (4, 4), (5, 2), (5, 5)]},
+    {"level": 11, "title": "Зигзаг", "target_score": 1400, "max_moves": 19, "preset": [(1, 0), (1, 1), (2, 2), (2, 3), (3, 4), (3, 5), (4, 6), (4, 7)]},
+    {"level": 12, "title": "Коридоры", "target_score": 1550, "max_moves": 20, "preset": [(0, 2), (1, 2), (2, 2), (5, 5), (6, 5), (7, 5)]},
+    {"level": 13, "title": "Алмаз", "target_score": 1700, "max_moves": 20, "preset": [(1, 3), (2, 2), (2, 4), (3, 1), (3, 5), (4, 1), (4, 5), (5, 2), (5, 4), (6, 3)]},
+    {"level": 14, "title": "Блокпост", "target_score": 1850, "max_moves": 21, "preset": [(2, 1), (2, 2), (2, 3), (5, 4), (5, 5), (5, 6), (3, 6), (4, 1)]},
+    {"level": 15, "title": "Сетка", "target_score": 2000, "max_moves": 21, "preset": [(1, 1), (1, 4), (1, 6), (4, 1), (4, 3), (4, 6), (6, 1), (6, 4), (6, 6)]},
+    {"level": 16, "title": "Лабиринт", "target_score": 2200, "max_moves": 22, "preset": [(0, 1), (1, 1), (2, 1), (2, 2), (5, 5), (5, 6), (6, 6), (7, 6)]},
+    {"level": 17, "title": "Крылья", "target_score": 2400, "max_moves": 22, "preset": [(2, 0), (3, 0), (3, 1), (2, 7), (3, 7), (3, 6), (5, 2), (5, 5)]},
+    {"level": 18, "title": "Уплотнение", "target_score": 2650, "max_moves": 23, "preset": [(1, 2), (1, 3), (2, 5), (3, 1), (4, 6), (5, 2), (6, 4), (6, 5)]},
+    {"level": 19, "title": "Почти финал", "target_score": 2900, "max_moves": 24, "preset": [(1, 1), (1, 6), (2, 3), (2, 4), (3, 2), (3, 5), (4, 2), (4, 5), (5, 3), (5, 4), (6, 1), (6, 6)]},
+    {"level": 20, "title": "Мастер Block Blast", "target_score": 3200, "max_moves": 25, "preset": [(0, 0), (0, 7), (2, 2), (2, 3), (2, 4), (2, 5), (5, 2), (5, 3), (5, 4), (5, 5), (7, 0), (7, 7)]},
+]
 
 
 def main(page: ft.Page):
-    page.title = "Block Blast Mobile"
-    page.padding = 0
-    page.spacing = 0
+    page.title = "Block Blast"
+    page.bgcolor = "#12151C"
+    page.padding = 16
     page.theme_mode = ft.ThemeMode.DARK
+    page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
 
-    storage_dir = page.session_storage.get("app_data_dir") or os.path.join(
-        os.getenv("APPDATA") or os.path.expanduser("~"), "BlockBlastMobile"
-    )
-    save_path = os.path.join(storage_dir, "save.json")
-    data = load_save(save_path)
+    sfx_enabled = True
+    mode = "menu"
+    current_level_idx = 0
+    unlocked_level = 1
+    score = 0
+    best_classic_score = 0
+    moves_used = 0
+    selected_piece_idx = None
+    game_over = False
+    level_won = False
+    status_text = ""
 
-    state = {
-        "screen": "MENU",  # MENU, GAME, SETTINGS, PAUSE
-        "prev_screen": "MENU",
-        "grid": [[None for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)],
-        "tray": [],  # [{"shape": ..., "color": ..., "used": False}]
-        "selected_idx": None,
-        "score": 0,
-        "combo": 0,
-        "game_over": False,
-    }
+    board = [[None for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
+    tray_pieces = []
 
-    def theme():
-        return THEMES.get(data["theme"], THEMES["Классика"])
+    score_label = ft.Text(size=18, weight=ft.FontWeight.BOLD, color="#FFFFFF")
+    subinfo_label = ft.Text(size=14, color="#A0A8B8")
+    status_label = ft.Text(size=14, weight=ft.FontWeight.W_600, color="#FFD166")
+    board_column = ft.Column(spacing=4)
+    tray_row = ft.Row(alignment=ft.MainAxisAlignment.CENTER, spacing=14, wrap=True)
+    content_area = ft.Column(horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=12, expand=True)
 
-    def can_place(shape, base_r, base_c):
-        for dr, dc in shape:
-            r, c = base_r + dr, base_c + dc
+    def play_sfx_cue(message: str):
+        nonlocal status_text
+        status_text = message if sfx_enabled else ""
+
+    def random_piece():
+        return {"cells": random.choice(SHAPES), "color": random.choice(BLOCK_COLORS)}
+
+    def refill_tray_if_needed():
+        nonlocal tray_pieces
+        if all(p is None for p in tray_pieces):
+            tray_pieces = [random_piece() for _ in range(3)]
+
+    def can_place(cells, r0, c0):
+        for dr, dc in cells:
+            r = r0 + dr
+            c = c0 + dc
             if r < 0 or r >= GRID_SIZE or c < 0 or c >= GRID_SIZE:
                 return False
-            if state["grid"][r][c] is not None:
+            if board[r][c] is not None:
                 return False
         return True
 
-    def has_any_fit(shape):
-        for r in range(GRID_SIZE):
-            for c in range(GRID_SIZE):
-                if can_place(shape, r, c):
-                    return True
+    def any_move_possible():
+        for piece in tray_pieces:
+            if piece is None:
+                continue
+            for r in range(GRID_SIZE):
+                for c in range(GRID_SIZE):
+                    if can_place(piece["cells"], r, c):
+                        return True
         return False
 
-    def generate_tray():
-        colors = theme()["blocks"]
-        chosen = None
-        for _ in range(40):
-            cand = [random.choice(SHAPES) for _ in range(3)]
-            if any(has_any_fit(s) for s in cand):
-                chosen = cand
-                break
-        if chosen is None:
-            fitting = [s for s in SHAPES if has_any_fit(s)]
-            if fitting:
-                chosen = [random.choice(fitting), random.choice(SHAPES), random.choice(SHAPES)]
-                random.shuffle(chosen)
-            else:
-                chosen = [random.choice(SHAPES) for _ in range(3)]
-
-        state["tray"] = [
-            {"shape": chosen[i], "color": random.choice(colors), "used": False}
-            for i in range(3)
+    def clear_completed_lines():
+        rows_to_clear = [
+            r for r in range(GRID_SIZE) if all(board[r][c] is not None for c in range(GRID_SIZE))
         ]
-        state["selected_idx"] = None
-        check_game_over()
-
-    def check_game_over():
-        for item in state["tray"]:
-            if not item["used"] and has_any_fit(item["shape"]):
-                state["game_over"] = False
-                return
-        state["game_over"] = True
-
-    def reset_game():
-        state["grid"] = [[None for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
-        state["score"] = 0
-        state["combo"] = 0
-        state["game_over"] = False
-        generate_tray()
-
-    def clear_full_lines():
-        full_rows = [r for r in range(GRID_SIZE) if all(state["grid"][r][c] is not None for c in range(GRID_SIZE))]
-        full_cols = [c for c in range(GRID_SIZE) if all(state["grid"][r][c] is not None for r in range(GRID_SIZE))]
-        lines = len(full_rows) + len(full_cols)
-        if lines == 0:
-            state["combo"] = 0
-            return 0
-
-        state["combo"] += 1
-        for r in full_rows:
+        cols_to_clear = [
+            c for c in range(GRID_SIZE) if all(board[r][c] is not None for r in range(GRID_SIZE))
+        ]
+        for r in rows_to_clear:
             for c in range(GRID_SIZE):
-                state["grid"][r][c] = None
-        for c in full_cols:
+                board[r][c] = None
+        for c in cols_to_clear:
             for r in range(GRID_SIZE):
-                state["grid"][r][c] = None
+                board[r][c] = None
+        return len(rows_to_clear) + len(cols_to_clear)
 
-        gained = lines * 100 * lines * state["combo"]
-        state["score"] += gained
-        return gained
+    def check_game_state():
+        nonlocal game_over, level_won, unlocked_level, best_classic_score
+        if mode == "classic":
+            if score > best_classic_score:
+                best_classic_score = score
+            if not any_move_possible():
+                game_over = True
+        elif mode == "level":
+            cfg = LEVELS[current_level_idx]
+            if score >= cfg["target_score"]:
+                level_won = True
+                if cfg["level"] >= unlocked_level and cfg["level"] < len(LEVELS):
+                    unlocked_level = cfg["level"] + 1
+            elif moves_used >= cfg["max_moves"] or not any_move_possible():
+                game_over = True
 
-    def try_place_at(r, c):
-        idx = state["selected_idx"]
-        if idx is None or idx >= len(state["tray"]):
-            return False
-        piece = state["tray"][idx]
-        if piece["used"] or not can_place(piece["shape"], r, c):
-            return False
+    def place_selected_piece(r0, c0):
+        nonlocal score, moves_used, selected_piece_idx
+        if game_over or level_won or selected_piece_idx is None:
+            return
+        piece = tray_pieces[selected_piece_idx]
+        if piece is None or not can_place(piece["cells"], r0, c0):
+            return
 
-        for dr, dc in piece["shape"]:
-            state["grid"][r + dr][c + dc] = piece["color"]
+        for dr, dc in piece["cells"]:
+            board[r0 + dr][c0 + dc] = piece["color"]
 
-        state["score"] += len(piece["shape"]) * 10
-        piece["used"] = True
-        state["selected_idx"] = None
-        clear_full_lines()
+        placed_blocks = len(piece["cells"])
+        lines_cleared = clear_completed_lines()
+        earned = (
+            placed_blocks * 10 + lines_cleared * 100 + (lines_cleared - 1) * 50
+            if lines_cleared > 0
+            else placed_blocks * 10
+        )
+        score += earned
+        moves_used += 1
+        tray_pieces[selected_piece_idx] = None
+        selected_piece_idx = None
 
-        if state["score"] > data["best"]:
-            data["best"] = state["score"]
-            write_save(save_path, data)
-
-        if all(p["used"] for p in state["tray"]):
-            generate_tray()
+        if lines_cleared > 0:
+            play_sfx_cue(f"Линий очищено: {lines_cleared} (+{earned} очков)")
         else:
-            check_game_over()
-        return True
+            play_sfx_cue(f"+{earned} очков")
 
-    def make_block_tile(col, size=34, ghost=False):
-        return ft.Container(
-            width=size,
-            height=size,
-            border_radius=7,
-            bgcolor=col,
-            opacity=0.38 if ghost else 1.0,
-            border=ft.border.all(1, "#FFFFFF44"),
-            animate_scale=ft.Animation(180, ft.AnimationCurve.EASE_OUT),
-        )
-
-    def make_piece_preview(piece, idx, is_selected):
-        shape = piece["shape"]
-        max_r = max(r for r, _ in shape) + 1
-        max_c = max(c for _, c in shape) + 1
-        mini = 18
-        gap = 2
-        shape_set = set(shape)
-
-        rows = []
-        for r in range(max_r):
-            row_tiles = []
-            for c in range(max_c):
-                if (r, c) in shape_set:
-                    row_tiles.append(
-                        ft.Container(
-                            width=mini,
-                            height=mini,
-                            border_radius=4,
-                            bgcolor=piece["color"],
-                        )
-                    )
-                else:
-                    row_tiles.append(ft.Container(width=mini, height=mini))
-            rows.append(ft.Row(row_tiles, spacing=gap, tight=True))
-
-        def on_tap(e, i=idx):
-            if piece["used"]:
-                return
-            state["selected_idx"] = None if state["selected_idx"] == i else i
-            render()
-
-        return ft.Container(
-            content=ft.Column(rows, spacing=gap, tight=True),
-            padding=8,
-            border_radius=12,
-            bgcolor=theme()["empty"] if is_selected else "transparent",
-            border=ft.border.all(2, theme()["accent"] if is_selected else "transparent"),
-            opacity=0.15 if piece["used"] else 1.0,
-            on_click=on_tap,
-        )
-
-    def build_menu():
-        t = theme()
-        return ft.Container(
-            expand=True,
-            bgcolor=t["bg"],
-            padding=24,
-            content=ft.Column(
-                alignment=ft.MainAxisAlignment.CENTER,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=18,
-                controls=[
-                    ft.Text("BLOCK", size=46, weight=ft.FontWeight.BOLD, color=t["accent"]),
-                    ft.Text("BLAST", size=46, weight=ft.FontWeight.BOLD, color=t["gold"]),
-                    ft.Container(
-                        padding=ft.padding.symmetric(horizontal=24, vertical=12),
-                        border_radius=14,
-                        bgcolor=t["panel"],
-                        content=ft.Text(f"РЕКОРД: {data['best']}", size=20, weight=ft.FontWeight.BOLD, color=t["gold"]),
-                    ),
-                    ft.Container(height=10),
-                    ft.ElevatedButton(
-                        "ИГРАТЬ",
-                        width=240,
-                        height=54,
-                        bgcolor="#38D982",
-                        color="#FFFFFF",
-                        on_click=lambda e: (reset_game(), setattr_screen("GAME")),
-                    ),
-                    ft.ElevatedButton(
-                        "НАСТРОЙКИ",
-                        width=240,
-                        height=50,
-                        bgcolor=t["panel"],
-                        color=t["text"],
-                        on_click=lambda e: (state.update({"prev_screen": "MENU"}), setattr_screen("SETTINGS")),
-                    ),
-                ],
-            ),
-        )
-
-    def build_settings():
-        t = theme()
-        track_name = TRACKS[data["track_idx"] % len(TRACKS)]
-
-        def cycle_theme(e):
-            names = list(THEMES.keys())
-            data["theme"] = names[(names.index(data["theme"]) + 1) % len(names)]
-            write_save(save_path, data)
-            render()
-
-        def cycle_track(e):
-            data["track_idx"] = (data["track_idx"] + 1) % len(TRACKS)
-            write_save(save_path, data)
-            render()
-
-        def toggle_sound(e):
-            data["sound_on"] = not data["sound_on"]
-            write_save(save_path, data)
-            render()
-
-        def toggle_ghost(e):
-            data["show_ghost"] = not data["show_ghost"]
-            write_save(save_path, data)
-            render()
-
-        return ft.Container(
-            expand=True,
-            bgcolor=t["bg"],
-            padding=20,
-            content=ft.Column(
-                alignment=ft.MainAxisAlignment.CENTER,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=14,
-                controls=[
-                    ft.Text("НАСТРОЙКИ", size=30, weight=ft.FontWeight.BOLD, color=t["text"]),
-                    ft.Container(
-                        padding=18,
-                        border_radius=16,
-                        bgcolor=t["panel"],
-                        width=340,
-                        content=ft.Column(
-                            spacing=12,
-                            controls=[
-                                ft.ElevatedButton(f"Тема: {data['theme']}", width=300, height=46, bgcolor=t["empty"], color=t["text"], on_click=cycle_theme),
-                                ft.ElevatedButton(f"Мелодия: {track_name}", width=300, height=46, bgcolor=t["empty"], color=t["text"], on_click=cycle_track),
-                                ft.ElevatedButton(f"Звук и музыка: {'ВКЛ' if data['sound_on'] else 'ВЫКЛ'}", width=300, height=46, bgcolor=t["empty"], color=t["text"], on_click=toggle_sound),
-                                ft.ElevatedButton(f"Подсказка: {'ВКЛ' if data['show_ghost'] else 'ВЫКЛ'}", width=300, height=46, bgcolor=t["empty"], color=t["text"], on_click=toggle_ghost),
-                            ],
-                        ),
-                    ),
-                    ft.ElevatedButton(
-                        "ГОТОВО",
-                        width=220,
-                        height=50,
-                        bgcolor=t["accent"],
-                        color="#FFFFFF",
-                        on_click=lambda e: setattr_screen(state["prev_screen"]),
-                    ),
-                ],
-            ),
-        )
-
-    def build_game(paused=False):
-        t = theme()
-        ghost_cells = {}
-        if data["show_ghost"] and state["selected_idx"] is not None:
-            piece = state["tray"][state["selected_idx"]]
-            if not piece["used"]:
-                # Подсвечиваем первую доступную позицию или любую подходящую на поле
-                for r in range(GRID_SIZE):
-                    for c in range(GRID_SIZE):
-                        if can_place(piece["shape"], r, c):
-                            for dr, dc in piece["shape"]:
-                                ghost_cells[(r + dr, c + dc)] = piece["color"]
-                            break
-                    if ghost_cells:
-                        break
-
-        grid_rows = []
-        for r in range(GRID_SIZE):
-            row_controls = []
-            for c in range(GRID_SIZE):
-                cell_col = state["grid"][r][c]
-                ghost_col = ghost_cells.get((r, c))
-
-                def cell_click(e, rr=r, cc=c):
-                    if state["game_over"] or paused:
-                        return
-                    if try_place_at(rr, cc):
-                        render()
-
-                if cell_col is not None:
-                    tile = make_block_tile(cell_col, size=36, ghost=False)
-                elif ghost_col is not None:
-                    tile = make_block_tile(ghost_col, size=36, ghost=True)
-                else:
-                    tile = ft.Container(
-                        width=36,
-                        height=36,
-                        border_radius=7,
-                        bgcolor=t["empty"],
-                    )
-
-                row_controls.append(ft.GestureDetector(content=tile, on_tap=cell_click))
-            grid_rows.append(ft.Row(row_controls, spacing=4, alignment=ft.MainAxisAlignment.CENTER))
-
-        tray_controls = [
-            make_piece_preview(p, i, state["selected_idx"] == i)
-            for i, p in enumerate(state["tray"])
-        ]
-
-        main_col = ft.Column(
-            expand=True,
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=[
-                ft.Container(
-                    padding=ft.padding.only(left=18, right=18, top=16),
-                    content=ft.Column(
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=4,
-                        controls=[
-                            ft.Row(
-                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                                controls=[
-                                    ft.Text(f"РЕКОРД: {data['best']}", size=15, weight=ft.FontWeight.BOLD, color=t["gold"]),
-                                    ft.IconButton(icon=ft.Icons.PAUSE, icon_color=t["text"], on_click=lambda e: setattr_screen("PAUSE")),
-                                ],
-                            ),
-                            ft.Text(str(state["score"]), size=38, weight=ft.FontWeight.BOLD, color=t["text"]),
-                            ft.Text(
-                                f"COMBO x{state['combo']}!" if state["combo"] > 1 else "Нажми фигуру и тапни на поле",
-                                size=13,
-                                color=t["accent"] if state["combo"] > 1 else t["muted"],
-                            ),
-                        ],
-                    ),
-                ),
-                ft.Container(
-                    padding=10,
-                    border_radius=16,
-                    bgcolor=t["panel"],
-                    content=ft.Column(grid_rows, spacing=4, tight=True),
-                ),
-                ft.Container(
-                    padding=ft.padding.only(bottom=22, left=12, right=12),
-                    height=130,
-                    alignment=ft.alignment.center,
-                    content=ft.Row(tray_controls, alignment=ft.MainAxisAlignment.SPACE_EVENLY, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                ),
-            ],
-        )
-
-        overlays = [main_col]
-
-        if state["game_over"]:
-            overlays.append(
-                ft.Container(
-                    expand=True,
-                    bgcolor="#0A0C16CC",
-                    alignment=ft.alignment.center,
-                    content=ft.Column(
-                        alignment=ft.MainAxisAlignment.CENTER,
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=14,
-                        controls=[
-                            ft.Text("НЕТ ХОДОВ!", size=34, weight=ft.FontWeight.BOLD, color="#FF5A69"),
-                            ft.Text(f"Счёт: {state['score']}", size=22, color=t["text"]),
-                            ft.ElevatedButton(
-                                "СЫГРАТЬ СНОВА",
-                                bgcolor="#38D982",
-                                color="#FFFFFF",
-                                on_click=lambda e: (reset_game(), render()),
-                            ),
-                        ],
-                    ),
-                )
-            )
-
-        if paused:
-            overlays.append(
-                ft.Container(
-                    expand=True,
-                    bgcolor="#0A0C16CC",
-                    alignment=ft.alignment.center,
-                    content=ft.Column(
-                        alignment=ft.MainAxisAlignment.CENTER,
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=14,
-                        controls=[
-                            ft.Text("ПАУЗА", size=34, weight=ft.FontWeight.BOLD, color=t["text"]),
-                            ft.ElevatedButton("ПРОДОЛЖИТЬ", width=220, height=48, bgcolor="#38D982", color="#FFFFFF", on_click=lambda e: setattr_screen("GAME")),
-                            ft.ElevatedButton("ЗАНОВО", width=220, height=48, bgcolor=t["accent"], color="#FFFFFF", on_click=lambda e: (reset_game(), setattr_screen("GAME"))),
-                            ft.ElevatedButton("НАСТРОЙКИ", width=220, height=48, bgcolor=t["panel"], color=t["text"], on_click=lambda e: (state.update({"prev_screen": "PAUSE"}), setattr_screen("SETTINGS"))),
-                            ft.ElevatedButton("В МЕНЮ", width=220, height=48, bgcolor="#EB525F", color="#FFFFFF", on_click=lambda e: setattr_screen("MENU")),
-                        ],
-                    ),
-                )
-            )
-
-        return ft.Container(expand=True, bgcolor=t["bg"], content=ft.Stack(overlays, expand=True))
-
-    def setattr_screen(name):
-        state["screen"] = name
+        refill_tray_if_needed()
+        check_game_state()
         render()
 
-    def render():
-        page.controls.clear()
-        scr = state["screen"]
-        if scr == "MENU":
-            page.add(build_menu())
-        elif scr == "SETTINGS":
-            page.add(build_settings())
-        elif scr == "PAUSE":
-            page.add(build_game(paused=True))
+    def start_classic():
+        nonlocal mode, board, tray_pieces, score, moves_used, selected_piece_idx, game_over, level_won, status_text
+        mode = "classic"
+        board = [[None for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
+        tray_pieces = [random_piece() for _ in range(3)]
+        score = 0
+        moves_used = 0
+        selected_piece_idx = None
+        game_over = False
+        level_won = False
+        status_text = ""
+        render()
+
+    def start_level(idx: int):
+        nonlocal mode, current_level_idx, board, tray_pieces, score, moves_used, selected_piece_idx, game_over, level_won, status_text
+        mode = "level"
+        current_level_idx = idx
+        cfg = LEVELS[idx]
+        board = [[None for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
+        for idx_cell, (pr, pc) in enumerate(cfg["preset"]):
+            board[pr][pc] = BLOCK_COLORS[idx_cell % len(BLOCK_COLORS)]
+        tray_pieces = [random_piece() for _ in range(3)]
+        score = 0
+        moves_used = 0
+        selected_piece_idx = None
+        game_over = False
+        level_won = False
+        status_text = ""
+        render()
+
+    def toggle_sfx(e):
+        nonlocal sfx_enabled
+        sfx_enabled = not sfx_enabled
+        render()
+
+    def go_menu(e=None):
+        nonlocal mode
+        mode = "menu"
+        render()
+
+    def build_board_ui():
+        rows = []
+        for r in range(GRID_SIZE):
+            cells = []
+            for c in range(GRID_SIZE):
+                color = board[r][c]
+                cells.append(
+                    ft.Container(
+                        width=36,
+                        height=36,
+                        border_radius=6,
+                        bgcolor=color if color else "#1E2430",
+                        border=ft.border.all(1, "#2D3648"),
+                        on_click=lambda _, rr=r, cc=c: place_selected_piece(rr, cc),
+                    )
+                )
+            rows.append(ft.Row(cells, spacing=4, alignment=ft.MainAxisAlignment.CENTER))
+        board_column.controls = rows
+
+    def build_piece_mini(piece):
+        max_r = max(dr for dr, _ in piece["cells"]) + 1
+        max_c = max(dc for _, dc in piece["cells"]) + 1
+        cell_set = set(piece["cells"])
+        grid_rows = []
+        for r in range(max_r):
+            row_items = []
+            for c in range(max_c):
+                filled = (r, c) in cell_set
+                row_items.append(
+                    ft.Container(
+                        width=18,
+                        height=18,
+                        border_radius=3,
+                        bgcolor=piece["color"] if filled else "transparent",
+                    )
+                )
+            grid_rows.append(ft.Row(row_items, spacing=2))
+        return ft.Column(grid_rows, spacing=2)
+
+    def select_piece(idx):
+        nonlocal selected_piece_idx
+        if game_over or level_won or tray_pieces[idx] is None:
+            return
+        selected_piece_idx = None if selected_piece_idx == idx else idx
+        render()
+
+    def build_tray_ui():
+        items = []
+        for idx, piece in enumerate(tray_pieces):
+            if piece is None:
+                items.append(
+                    ft.Container(
+                        width=88,
+                        height=88,
+                        border_radius=10,
+                        bgcolor="#181C26",
+                        border=ft.border.all(1, "#242A38"),
+                    )
+                )
+            else:
+                is_selected = selected_piece_idx == idx
+                items.append(
+                    ft.Container(
+                        padding=10,
+                        border_radius=10,
+                        bgcolor="#232B3B" if is_selected else "#1A202C",
+                        border=ft.border.all(2, "#4CC9F0" if is_selected else "#2E374A"),
+                        on_click=lambda _, i=idx: select_piece(i),
+                        content=build_piece_mini(piece),
+                    )
+                )
+        tray_row.controls = items
+
+    def render_menu():
+        level_buttons = []
+        for idx, cfg in enumerate(LEVELS):
+            lvl_num = cfg["level"]
+            is_open = lvl_num <= unlocked_level
+            level_buttons.append(
+                ft.ElevatedButton(
+                    text=f"{lvl_num}. {cfg['title']} ({cfg['target_score']})",
+                    disabled=not is_open,
+                    on_click=lambda _, i=idx: start_level(i),
+                    style=ft.ButtonStyle(
+                        shape=ft.RoundedRectangleBorder(radius=10),
+                        padding=12,
+                    ),
+                )
+            )
+
+        content_area.controls = [
+            ft.Text("BLOCK BLAST", size=28, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
+            ft.Text("Без фоновой музыки • Классика и 20 уровней", size=13, color="#9AA4B8"),
+            ft.Row(
+                alignment=ft.MainAxisAlignment.CENTER,
+                spacing=12,
+                controls=[
+                    ft.ElevatedButton(
+                        text=f"Классика (Рекорд: {best_classic_score})",
+                        on_click=lambda _: start_classic(),
+                        style=ft.ButtonStyle(
+                            bgcolor="#2B6CB0",
+                            color="#FFFFFF",
+                            padding=14,
+                            shape=ft.RoundedRectangleBorder(radius=12),
+                        ),
+                    ),
+                    ft.OutlinedButton(
+                        text=f"Эффекты: {'ВКЛ' if sfx_enabled else 'ВЫКЛ'}",
+                        on_click=toggle_sfx,
+                    ),
+                ],
+            ),
+            ft.Divider(color="#262E3D"),
+            ft.Text(f"Режим уровней (открыто: {unlocked_level} из {len(LEVELS)})", size=18, weight=ft.FontWeight.BOLD),
+            ft.Column(
+                controls=level_buttons,
+                spacing=8,
+                scroll=ft.ScrollMode.AUTO,
+                height=340,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+        ]
+
+    def render_game():
+        build_board_ui()
+        build_tray_ui()
+
+        if mode == "classic":
+            score_label.value = f"Очки: {score}  |  Рекорд: {best_classic_score}"
+            subinfo_label.value = f"Классический режим • Ходов: {moves_used}"
         else:
-            page.add(build_game(paused=False))
+            cfg = LEVELS[current_level_idx]
+            score_label.value = f"Очки: {score} / {cfg['target_score']}"
+            subinfo_label.value = (
+                f"Уровень {cfg['level']}: {cfg['title']} • "
+                f"Ходов осталось: {max(0, cfg['max_moves'] - moves_used)}"
+            )
+
+        status_label.value = status_text
+
+        banner_controls = []
+        if level_won:
+            next_btn = None
+            if current_level_idx + 1 < len(LEVELS):
+                next_btn = ft.ElevatedButton(
+                    text="Следующий уровень",
+                    on_click=lambda _: start_level(current_level_idx + 1),
+                )
+            banner_controls = [
+                ft.Text("Уровень пройден!", size=20, weight=ft.FontWeight.BOLD, color="#8AC926"),
+                ft.Row(
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    spacing=10,
+                    controls=[b for b in [next_btn, ft.OutlinedButton("К уровням", on_click=go_menu)] if b is not None],
+                ),
+            ]
+        elif game_over:
+            banner_controls = [
+                ft.Text("Раунд окончен", size=20, weight=ft.FontWeight.BOLD, color="#FF595E"),
+                ft.Row(
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    spacing=10,
+                    controls=[
+                        ft.ElevatedButton(
+                            text="Играть снова",
+                            on_click=lambda _: start_classic() if mode == "classic" else start_level(current_level_idx),
+                        ),
+                        ft.OutlinedButton("В меню", on_click=go_menu),
+                    ],
+                ),
+            ]
+
+        content_area.controls = [
+            ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                controls=[
+                    ft.TextButton("← Меню", on_click=go_menu),
+                    ft.TextButton(
+                        f"Эффекты: {'ВКЛ' if sfx_enabled else 'ВЫКЛ'}",
+                        on_click=toggle_sfx,
+                    ),
+                ],
+            ),
+            score_label,
+            subinfo_label,
+            status_label,
+            board_column,
+            ft.Text("Выбери фигуру и нажми на поле:", size=13, color="#A0A8B8"),
+            tray_row,
+            *banner_controls,
+        ]
+
+    def render():
+        if mode == "menu":
+            render_menu()
+        else:
+            render_game()
         page.update()
 
+    page.add(content_area)
     render()
 
 
 if __name__ == "__main__":
-    ft.app(target=main)
+    ft.run(main)
