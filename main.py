@@ -75,10 +75,36 @@ COLORS = [
     "#CC66FF",
 ]
 
-SAVE_DIR = os.path.join(os.getenv("APPDATA") or os.path.expanduser("~"), "BlockBlastMobile")
-os.makedirs(SAVE_DIR, exist_ok=True)
-SAVE_FILE = os.path.join(SAVE_DIR, "save_data.json")
-RESET_MARKER = os.path.join(SAVE_DIR, ".reset_done_v1")
+
+def _get_save_paths():
+    candidates = [
+        os.getenv("FLET_APP_STORAGE_DATA"),
+        os.getenv("FLET_APP_STORAGE_TEMP"),
+        os.getenv("APPDATA"),
+        os.getenv("TMPDIR"),
+        "/tmp",
+        ".",
+    ]
+    for base in candidates:
+        if not base:
+            continue
+        folder = os.path.join(base, "BlockBlastMobile")
+        try:
+            os.makedirs(folder, exist_ok=True)
+            test_path = os.path.join(folder, ".write_test")
+            with open(test_path, "w", encoding="utf-8") as tf:
+                tf.write("ok")
+            os.remove(test_path)
+            return (
+                os.path.join(folder, "save_data.json"),
+                os.path.join(folder, ".reset_done_v1"),
+            )
+        except Exception:
+            continue
+    return "save_data.json", ".reset_done_v1"
+
+
+SAVE_FILE, RESET_MARKER = _get_save_paths()
 
 
 def _build_wav_b64(notes_hz, step_sec, amp=0.6, rate=22050):
@@ -113,21 +139,22 @@ SFX_B64 = {
 
 def load_save():
     default = {"best": 0, "unlocked_level": 1, "sfx_vol": 0.8}
-    if not os.path.exists(RESET_MARKER):
-        try:
+    try:
+        if not os.path.exists(RESET_MARKER):
             if os.path.exists(SAVE_FILE):
                 os.remove(SAVE_FILE)
             with open(RESET_MARKER, "w", encoding="utf-8") as f:
                 f.write("reset")
-        except Exception:
-            pass
+    except Exception:
+        pass
 
-    if os.path.exists(SAVE_FILE):
-        try:
+    try:
+        if os.path.exists(SAVE_FILE):
             with open(SAVE_FILE, "r", encoding="utf-8") as f:
                 default.update(json.load(f))
-        except Exception:
-            pass
+    except Exception:
+        pass
+
     default["best"] = max(0, int(default.get("best", 0)))
     default["unlocked_level"] = min(len(LEVELS), max(1, int(default.get("unlocked_level", 1))))
     default["sfx_vol"] = max(0.0, min(1.0, float(default.get("sfx_vol", 0.8))))
@@ -494,3 +521,4 @@ def main(page: ft.Page):
 
 if __name__ == "__main__":
     ft.app(target=main)
+
