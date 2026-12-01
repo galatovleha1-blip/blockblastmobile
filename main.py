@@ -1,5 +1,12 @@
+import array
+import base64
+import io
+import math
 import random
+import struct
+import wave
 import flet as ft
+import flet_audio as fta
 
 GRID_SIZE = 8
 
@@ -53,6 +60,43 @@ LEVELS = [
 ]
 
 
+def _synth_wav_base64(freqs, duration, wave_type="sine", slide=0.0, sample_rate=22050):
+    n_samples = max(1, int(sample_rate * duration))
+    pcm = array.array("h", [0] * n_samples)
+    two_pi = 2.0 * math.pi
+    for i in range(n_samples):
+        t = i / sample_rate
+        env = math.sin(math.pi * min(1.0, t / 0.015)) * ((1.0 - t / duration) ** 1.4)
+        val = 0.0
+        for f in freqs:
+            curr_f = max(40.0, f + slide * t)
+            if wave_type == "sine":
+                val += math.sin(two_pi * curr_f * t)
+            else:
+                val += 2.0 * abs(2.0 * ((curr_f * t) % 1.0) - 1.0) - 1.0
+        sample = (val / len(freqs)) * env * 14500
+        pcm[i] = max(-32767, min(32767, int(sample)))
+
+    wav_buf = io.BytesIO()
+    with wave.open(wav_buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(pcm.tobytes())
+    return base64.b64encode(wav_buf.getvalue()).decode("ascii")
+
+
+SFX_B64 = {
+    "click": _synth_wav_base64([680, 920], 0.055, "sine", slide=240),
+    "pick": _synth_wav_base64([420], 0.06, "sine", slide=800),
+    "place": _synth_wav_base64([240, 360], 0.10, "triangle", slide=-350),
+    "clear": _synth_wav_base64([523.25, 659.25, 783.99, 1046.5], 0.28, "sine", slide=120),
+    "combo": _synth_wav_base64([587.33, 880.0, 1174.66], 0.36, "triangle", slide=220),
+    "win": _synth_wav_base64([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.42, "sine", slide=160),
+    "gameover": _synth_wav_base64([330, 293.66, 246.94], 0.45, "triangle", slide=-150),
+}
+
+
 def main(page: ft.Page):
     page.title = "Block Blast"
     page.bgcolor = "#12151C"
@@ -75,16 +119,32 @@ def main(page: ft.Page):
     board = [[None for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
     tray_pieces = []
 
+    audio_players = {}
+    for key, b64_data in SFX_B64.items():
+        player = fta.Audio(src=b64_data, src_base64=True, autoplay=False)
+        audio_players[key] = player
+        page.overlay.append(player)
+
+    def play_sfx(key: str, message: str = ""):
+        nonlocal status_text
+        if sfx_enabled:
+            if message:
+                status_text = message
+            player = audio_players.get(key)
+            if player is not None:
+                try:
+                    player.play()
+                except Exception:
+                    pass
+        else:
+            status_text = ""
+
     score_label = ft.Text(size=18, weight=ft.FontWeight.BOLD, color="#FFFFFF")
     subinfo_label = ft.Text(size=14, color="#A0A8B8")
     status_label = ft.Text(size=14, weight=ft.FontWeight.W_600, color="#FFD166")
     board_column = ft.Column(spacing=4)
     tray_row = ft.Row(alignment=ft.MainAxisAlignment.CENTER, spacing=14, wrap=True)
     content_area = ft.Column(horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=12, expand=True)
-
-    def play_sfx_cue(message: str):
-        nonlocal status_text
-        status_text = message if sfx_enabled else ""
 
     def random_piece():
         return {"cells": random.choice(SHAPES), "color": random.choice(BLOCK_COLORS)}
@@ -136,14 +196,17 @@ def main(page: ft.Page):
                 best_classic_score = score
             if not any_move_possible():
                 game_over = True
+                play_sfx("gameover")
         elif mode == "level":
             cfg = LEVELS[current_level_idx]
             if score >= cfg["target_score"]:
                 level_won = True
+                play_sfx("win")
                 if cfg["level"] >= unlocked_level and cfg["level"] < len(LEVELS):
                     unlocked_level = cfg["level"] + 1
             elif moves_used >= cfg["max_moves"] or not any_move_possible():
                 game_over = True
+                play_sfx("gameover")
 
     def place_selected_piece(r0, c0):
         nonlocal score, moves_used, selected_piece_idx
@@ -168,10 +231,12 @@ def main(page: ft.Page):
         tray_pieces[selected_piece_idx] = None
         selected_piece_idx = None
 
-        if lines_cleared > 0:
-            play_sfx_cue(f"Линий очищено: {lines_cleared} (+{earned} очков)")
+        if lines_cleared > 1:
+            play_sfx("combo", f"Комбо! Линий: {lines_cleared} (+{earned})")
+        elif lines_cleared == 1:
+            play_sfx("clear", f"Линия очищена! (+{earned})")
         else:
-            play_sfx_cue(f"+{earned} очков")
+            play_sfx("place", f"+{earned} очков")
 
         refill_tray_if_needed()
         check_game_state()
@@ -179,6 +244,7 @@ def main(page: ft.Page):
 
     def start_classic():
         nonlocal mode, board, tray_pieces, score, moves_used, selected_piece_idx, game_over, level_won, status_text
+        play_sfx("click")
         mode = "classic"
         board = [[None for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
         tray_pieces = [random_piece() for _ in range(3)]
@@ -192,6 +258,7 @@ def main(page: ft.Page):
 
     def start_level(idx: int):
         nonlocal mode, current_level_idx, board, tray_pieces, score, moves_used, selected_piece_idx, game_over, level_won, status_text
+        play_sfx("click")
         mode = "level"
         current_level_idx = idx
         cfg = LEVELS[idx]
@@ -207,13 +274,16 @@ def main(page: ft.Page):
         status_text = ""
         render()
 
-    def toggle_sfx(e):
+    def toggle_sfx(e=None):
         nonlocal sfx_enabled
         sfx_enabled = not sfx_enabled
+        if sfx_enabled:
+            play_sfx("click")
         render()
 
     def go_menu(e=None):
         nonlocal mode
+        play_sfx("click")
         mode = "menu"
         render()
 
@@ -261,6 +331,7 @@ def main(page: ft.Page):
         if game_over or level_won or tray_pieces[idx] is None:
             return
         selected_piece_idx = None if selected_piece_idx == idx else idx
+        play_sfx("pick")
         render()
 
     def build_tray_ui():
@@ -309,7 +380,7 @@ def main(page: ft.Page):
 
         content_area.controls = [
             ft.Text("BLOCK BLAST", size=28, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
-            ft.Text("Без фоновой музыки • Классика и 20 уровней", size=13, color="#9AA4B8"),
+            ft.Text("Звуки кликов • Без фоновой музыки • 20 уровней", size=13, color="#9AA4B8"),
             ft.Row(
                 alignment=ft.MainAxisAlignment.CENTER,
                 spacing=12,
@@ -325,7 +396,7 @@ def main(page: ft.Page):
                         ),
                     ),
                     ft.OutlinedButton(
-                        text=f"Эффекты: {'ВКЛ' if sfx_enabled else 'ВЫКЛ'}",
+                        text=f"Звуки: {'ВКЛ' if sfx_enabled else 'ВЫКЛ'}",
                         on_click=toggle_sfx,
                     ),
                 ],
@@ -396,7 +467,7 @@ def main(page: ft.Page):
                 controls=[
                     ft.TextButton("← Меню", on_click=go_menu),
                     ft.TextButton(
-                        f"Эффекты: {'ВКЛ' if sfx_enabled else 'ВЫКЛ'}",
+                        f"Звуки: {'ВКЛ' if sfx_enabled else 'ВЫКЛ'}",
                         on_click=toggle_sfx,
                     ),
                 ],
