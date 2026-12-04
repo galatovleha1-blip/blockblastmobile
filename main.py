@@ -167,20 +167,23 @@ def save_game(data):
 def main(page: ft.Page):
     page.title = "Block Blast"
     page.bgcolor = "#161B2E"
-    page.padding = 12
+    page.padding = 10
     page.scroll = ft.ScrollMode.AUTO
 
     state = load_save()
-    audio_players: dict[str, fta.Audio] = {}
+    audio_players = {}
 
     for name, b64_data in SFX_B64.items():
-        player = fta.Audio(
-            src=b64_data,
-            autoplay=False,
-            volume=state["sfx_vol"],
-        )
-        audio_players[name] = player
-        page.overlay.append(player)
+        try:
+            player = fta.Audio(
+                src=f"data:audio/wav;base64,{b64_data}",
+                autoplay=False,
+                volume=state["sfx_vol"],
+            )
+            audio_players[name] = player
+            page.overlay.append(player)
+        except Exception:
+            pass
 
     def play_sfx(name: str):
         if state["sfx_vol"] <= 0.01:
@@ -189,13 +192,9 @@ def main(page: ft.Page):
         if player is not None:
             try:
                 player.volume = state["sfx_vol"]
-                player.seek(0)
                 player.play()
             except Exception:
-                try:
-                    player.play()
-                except Exception:
-                    pass
+                pass
 
     grid = [[None for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
     tray = []
@@ -207,15 +206,15 @@ def main(page: ft.Page):
     moves_used = 0
     round_ended = False
 
-    score_text = ft.Text("0", size=34, weight=ft.FontWeight.BOLD, color="#FFFFFF")
-    best_text = ft.Text(f"Рекорд: {state['best']}", size=16, weight=ft.FontWeight.BOLD, color="#FFD040")
-    info_text = ft.Text("", size=14, color="#919EC0")
-    status_text = ft.Text("", size=16, weight=ft.FontWeight.BOLD, color="#38D982")
+    score_text = ft.Text("0", size=32, weight=ft.FontWeight.BOLD, color="#FFFFFF")
+    best_text = ft.Text(f"Рекорд: {state['best']}", size=15, weight=ft.FontWeight.BOLD, color="#FFD040")
+    info_text = ft.Text("", size=13, color="#919EC0")
+    status_text = ft.Text("", size=15, weight=ft.FontWeight.BOLD, color="#38D982")
     restart_btn = ft.Button("ИГРАТЬ ЗАНОВО", visible=False)
 
-    board_grid = ft.Column(spacing=4, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
-    tray_row = ft.Row(spacing=16, alignment=ft.MainAxisAlignment.CENTER)
-    levels_column = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, height=420)
+    board_grid = ft.Column(spacing=3, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
+    tray_row = ft.Row(spacing=12, alignment=ft.MainAxisAlignment.CENTER)
+    levels_column = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, height=400)
 
     def can_place(shape, base_r, base_c):
         for dr, dc in shape:
@@ -271,21 +270,21 @@ def main(page: ft.Page):
             for c in range(GRID_SIZE):
                 col = grid[r][c]
                 cell = ft.Container(
-                    width=36,
-                    height=36,
+                    width=34,
+                    height=34,
                     bgcolor=col if col else "#2D3758",
-                    border_radius=7,
+                    border_radius=6,
                     on_click=lambda e, rr=r, cc=c: on_cell_click(rr, cc),
                 )
                 row_cells.append(cell)
-            rows.append(ft.Row(row_cells, spacing=4, alignment=ft.MainAxisAlignment.CENTER))
+            rows.append(ft.Row(row_cells, spacing=3, alignment=ft.MainAxisAlignment.CENTER))
         board_grid.controls = rows
 
     def render_tray():
         slots = []
         for idx, item in enumerate(tray):
             if item is None:
-                slots.append(ft.Container(width=84, height=84))
+                slots.append(ft.Container(width=80, height=80))
                 continue
             shape = item["shape"]
             color = item["color"]
@@ -299,8 +298,8 @@ def main(page: ft.Page):
                     filled = (r, c) in shape_set
                     mini_cells.append(
                         ft.Container(
-                            width=14,
-                            height=14,
+                            width=13,
+                            height=13,
                             bgcolor=color if filled else ft.Colors.TRANSPARENT,
                             border_radius=3,
                         )
@@ -310,7 +309,7 @@ def main(page: ft.Page):
             slots.append(
                 ft.Container(
                     content=ft.Column(mini_rows, spacing=2, tight=True),
-                    padding=8,
+                    padding=7,
                     bgcolor="#202842",
                     border=ft.border.all(2, "#48C3FF" if is_sel else "#2D3758"),
                     border_radius=10,
@@ -426,7 +425,7 @@ def main(page: ft.Page):
             open_lvl = cfg["level"] <= state["unlocked_level"]
             items.append(
                 ft.Button(
-                    content=ft.Text(f"Ур.{cfg['level']} {cfg['name']} — {cfg['target']} очков ({cfg['moves']} х.)"),
+                    f"Ур.{cfg['level']} {cfg['name']} — {cfg['target']} очков ({cfg['moves']} х.)",
                     disabled=not open_lvl,
                     on_click=lambda e, i=idx: start_game("level", i),
                 )
@@ -439,13 +438,13 @@ def main(page: ft.Page):
         page.controls.append(
             ft.Column(
                 [
-                    ft.Container(height=36),
+                    ft.Container(height=32),
                     ft.Text("BLOCK BLAST", size=38, weight=ft.FontWeight.BOLD, color="#48C3FF"),
                     ft.Text(f"Рекорд: {state['best']}", size=20, weight=ft.FontWeight.BOLD, color="#FFD040"),
-                    ft.Container(height=16),
-                    ft.Button(content=ft.Text("ИГРАТЬ"), width=220, height=48, on_click=lambda e: start_game("classic")),
-                    ft.Button(content=ft.Text("УРОВНИ (1-20)"), width=220, height=48, on_click=lambda e: show_levels()),
-                    ft.Button(content=ft.Text("НАСТРОЙКИ"), width=220, height=48, on_click=lambda e: show_settings()),
+                    ft.Container(height=14),
+                    ft.Button("ИГРАТЬ", width=220, height=48, on_click=lambda e: start_game("classic")),
+                    ft.Button("УРОВНИ (1-20)", width=220, height=48, on_click=lambda e: show_levels()),
+                    ft.Button("НАСТРОЙКИ", width=220, height=48, on_click=lambda e: show_settings()),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=12,
@@ -462,7 +461,7 @@ def main(page: ft.Page):
                 [
                     ft.Text("УРОВНИ (1-20)", size=28, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
                     levels_column,
-                    ft.Button(content=ft.Text("НАЗАД"), width=200, height=46, on_click=lambda e: show_menu()),
+                    ft.Button("НАЗАД", width=200, height=46, on_click=lambda e: show_menu()),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=12,
@@ -484,11 +483,11 @@ def main(page: ft.Page):
         page.controls.append(
             ft.Column(
                 [
-                    ft.Container(height=40),
+                    ft.Container(height=36),
                     ft.Text("НАСТРОЙКИ", size=28, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
                     ft.Text("Громкость звуков", size=16, color="#919EC0"),
                     slider,
-                    ft.Button(content=ft.Text("НАЗАД"), width=200, height=46, on_click=lambda e: show_menu()),
+                    ft.Button("НАЗАД", width=200, height=46, on_click=lambda e: show_menu()),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=14,
@@ -500,7 +499,7 @@ def main(page: ft.Page):
         page.controls.clear()
         top_bar = ft.Row(
             [
-                ft.Button(content=ft.Text("МЕНЮ"), on_click=lambda e: show_menu()),
+                ft.Button("МЕНЮ", on_click=lambda e: show_menu()),
                 best_text,
             ],
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -515,15 +514,15 @@ def main(page: ft.Page):
                     restart_btn,
                     ft.Container(
                         content=board_grid,
-                        padding=10,
+                        padding=8,
                         bgcolor="#202842",
                         border_radius=14,
                     ),
-                    ft.Container(height=10),
+                    ft.Container(height=6),
                     tray_row,
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
+                spacing=6,
             )
         )
         refresh_ui()
