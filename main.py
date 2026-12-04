@@ -76,7 +76,7 @@ COLORS = [
 ]
 
 
-def _resolve_save_paths():
+def _resolve_save_file():
     env_candidates = [
         os.getenv("FLET_APP_STORAGE_DATA"),
         os.getenv("FLET_APP_STORAGE_TEMP"),
@@ -94,16 +94,13 @@ def _resolve_save_paths():
             with open(probe, "w", encoding="utf-8") as pf:
                 pf.write("1")
             os.remove(probe)
-            return (
-                os.path.join(folder, "save_data.json"),
-                os.path.join(folder, ".reset_done_v1"),
-            )
+            return os.path.join(folder, "save_data.json")
         except Exception:
             continue
-    return None, None
+    return None
 
 
-SAVE_FILE, RESET_MARKER = _resolve_save_paths()
+SAVE_FILE = _resolve_save_file()
 _MEMORY_SAVE = {"best": 0, "unlocked_level": 1, "sfx_vol": 0.8}
 
 
@@ -139,20 +136,13 @@ SFX_B64 = {
 
 def load_save():
     data = dict(_MEMORY_SAVE)
-    if SAVE_FILE and RESET_MARKER:
-        try:
-            if not os.path.exists(RESET_MARKER):
-                if os.path.exists(SAVE_FILE):
-                    os.remove(SAVE_FILE)
-                with open(RESET_MARKER, "w", encoding="utf-8") as f:
-                    f.write("reset")
-        except Exception:
-            pass
-
+    if SAVE_FILE:
         try:
             if os.path.exists(SAVE_FILE):
                 with open(SAVE_FILE, "r", encoding="utf-8") as f:
-                    data.update(json.load(f))
+                    loaded = json.load(f)
+                    if isinstance(loaded, dict):
+                        data.update(loaded)
         except Exception:
             pass
 
@@ -178,6 +168,7 @@ def main(page: ft.Page):
     page.title = "Block Blast"
     page.bgcolor = "#161B2E"
     page.padding = 12
+    page.scroll = ft.ScrollMode.AUTO
 
     state = load_save()
     audio_players: dict[str, fta.Audio] = {}
@@ -198,9 +189,13 @@ def main(page: ft.Page):
         if player is not None:
             try:
                 player.volume = state["sfx_vol"]
+                player.seek(0)
                 player.play()
             except Exception:
-                pass
+                try:
+                    player.play()
+                except Exception:
+                    pass
 
     grid = [[None for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
     tray = []
@@ -210,11 +205,13 @@ def main(page: ft.Page):
     game_mode = "classic"
     level_idx = 0
     moves_used = 0
+    round_ended = False
 
     score_text = ft.Text("0", size=34, weight=ft.FontWeight.BOLD, color="#FFFFFF")
     best_text = ft.Text(f"Рекорд: {state['best']}", size=16, weight=ft.FontWeight.BOLD, color="#FFD040")
     info_text = ft.Text("", size=14, color="#919EC0")
     status_text = ft.Text("", size=16, weight=ft.FontWeight.BOLD, color="#38D982")
+    restart_btn = ft.ElevatedButton("ИГРАТЬ ЗАНОВО", visible=False)
 
     board_grid = ft.Column(spacing=4, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
     tray_row = ft.Row(spacing=16, alignment=ft.MainAxisAlignment.CENTER)
@@ -265,7 +262,7 @@ def main(page: ft.Page):
             {"shape": random.choice(SHAPES), "color": random.choice(COLORS)}
             for _ in range(3)
         ]
-        selected_idx = 0
+        selected_idx = next((i for i, item in enumerate(tray) if item is not None), 0)
 
     def render_board():
         rows = []
@@ -332,13 +329,14 @@ def main(page: ft.Page):
             score_text.value = str(score)
             info_text.value = "Классический режим"
         best_text.value = f"Рекорд: {state['best']}"
+        restart_btn.visible = round_ended
         render_board()
         render_tray()
         page.update()
 
     def select_piece(idx: int):
         nonlocal selected_idx
-        if tray[idx] is None:
+        if round_ended or idx < 0 or idx >= len(tray) or tray[idx] is None:
             return
         selected_idx = idx
         play_sfx("pick")
@@ -346,8 +344,8 @@ def main(page: ft.Page):
         page.update()
 
     def on_cell_click(r: int, c: int):
-        nonlocal score, moves_used
-        if selected_idx is None or tray[selected_idx] is None:
+        nonlocal score, moves_used, round_ended, selected_idx
+        if round_ended or selected_idx is None or selected_idx >= len(tray) or tray[selected_idx] is None:
             return
         piece = tray[selected_idx]
         if not can_place(piece["shape"], r, c):
@@ -375,31 +373,37 @@ def main(page: ft.Page):
                     state["unlocked_level"] = cfg["level"] + 1
                     save_game(state)
                 status_text.value = f"Уровень {cfg['level']} пройден!"
+                round_ended = True
                 refresh_ui()
                 return
             if moves_used >= cfg["moves"]:
                 play_sfx("gameover")
                 status_text.value = "Ходы закончились!"
+                round_ended = True
                 refresh_ui()
                 return
 
         if all(x is None for x in tray):
             spawn_tray()
+        else:
+            selected_idx = next((i for i, item in enumerate(tray) if item is not None), 0)
 
         if not has_any_move():
             play_sfx("gameover")
             status_text.value = "Нет доступных ходов!"
+            round_ended = True
 
         refresh_ui()
 
     def start_game(mode: str, lvl: int = 0):
-        nonlocal grid, score, combo, game_mode, level_idx, moves_used
+        nonlocal grid, score, combo, game_mode, level_idx, moves_used, round_ended
         play_sfx("click")
         game_mode = mode
         level_idx = lvl
         score = 0
         combo = 0
         moves_used = 0
+        round_ended = False
         status_text.value = ""
         grid = [[None for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
         if mode == "level":
@@ -408,6 +412,8 @@ def main(page: ft.Page):
                 grid[pr][pc] = COLORS[idx_cell % len(COLORS)]
         spawn_tray()
         show_game()
+
+    restart_btn.on_click = lambda e: start_game(game_mode, level_idx)
 
     def on_volume_change(e):
         state["sfx_vol"] = float(e.control.value)
@@ -506,6 +512,7 @@ def main(page: ft.Page):
                     info_text,
                     score_text,
                     status_text,
+                    restart_btn,
                     ft.Container(
                         content=board_grid,
                         padding=10,
