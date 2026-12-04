@@ -211,7 +211,7 @@ def main(page: ft.Page):
     best_text = ft.Text(f"Рекорд: {state['best']}", size=16, weight=ft.FontWeight.BOLD, color="#FFD040")
     info_text = ft.Text("", size=14, color="#919EC0")
     status_text = ft.Text("", size=16, weight=ft.FontWeight.BOLD, color="#38D982")
-    restart_btn = ft.ElevatedButton("ИГРАТЬ ЗАНОВО", visible=False)
+    restart_btn = ft.Button("ИГРАТЬ ЗАНОВО", visible=False)
 
     board_grid = ft.Column(spacing=4, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
     tray_row = ft.Row(spacing=16, alignment=ft.MainAxisAlignment.CENTER)
@@ -425,8 +425,8 @@ def main(page: ft.Page):
         for idx, cfg in enumerate(LEVELS):
             open_lvl = cfg["level"] <= state["unlocked_level"]
             items.append(
-                ft.ElevatedButton(
-                    text=f"Ур.{cfg['level']} {cfg['name']} — {cfg['target']} очков ({cfg['moves']} х.)",
+                ft.Button(
+                    content=ft.Text(f"Ур.{cfg['level']} {cfg['name']} — {cfg['target']} очков ({cfg['moves']} х.)"),
                     disabled=not open_lvl,
                     on_click=lambda e, i=idx: start_game("level", i),
                 )
@@ -443,9 +443,9 @@ def main(page: ft.Page):
                     ft.Text("BLOCK BLAST", size=38, weight=ft.FontWeight.BOLD, color="#48C3FF"),
                     ft.Text(f"Рекорд: {state['best']}", size=20, weight=ft.FontWeight.BOLD, color="#FFD040"),
                     ft.Container(height=16),
-                    ft.ElevatedButton("ИГРАТЬ", width=220, height=48, on_click=lambda e: start_game("classic")),
-                    ft.ElevatedButton("УРОВНИ (1-20)", width=220, height=48, on_click=lambda e: show_levels()),
-                    ft.ElevatedButton("НАСТРОЙКИ", width=220, height=48, on_click=lambda e: show_settings()),
+                    ft.Button(content=ft.Text("ИГРАТЬ"), width=220, height=48, on_click=lambda e: start_game("classic")),
+                    ft.Button(content=ft.Text("УРОВНИ (1-20)"), width=220, height=48, on_click=lambda e: show_levels()),
+                    ft.Button(content=ft.Text("НАСТРОЙКИ"), width=220, height=48, on_click=lambda e: show_settings()),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=12,
@@ -462,7 +462,7 @@ def main(page: ft.Page):
                 [
                     ft.Text("УРОВНИ (1-20)", size=28, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
                     levels_column,
-                    ft.ElevatedButton("НАЗАД", width=200, height=46, on_click=lambda e: show_menu()),
+                    ft.Button(content=ft.Text("НАЗАД"), width=200, height=46, on_click=lambda e: show_menu()),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=12,
@@ -488,7 +488,7 @@ def main(page: ft.Page):
                     ft.Text("НАСТРОЙКИ", size=28, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
                     ft.Text("Громкость звуков", size=16, color="#919EC0"),
                     slider,
-                    ft.ElevatedButton("НАЗАД", width=200, height=46, on_click=lambda e: show_menu()),
+                    ft.Button(content=ft.Text("НАЗАД"), width=200, height=46, on_click=lambda e: show_menu()),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=14,
@@ -500,7 +500,7 @@ def main(page: ft.Page):
         page.controls.clear()
         top_bar = ft.Row(
             [
-                ft.ElevatedButton("МЕНЮ", on_click=lambda e: show_menu()),
+                ft.Button(content=ft.Text("МЕНЮ"), on_click=lambda e: show_menu()),
                 best_text,
             ],
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
