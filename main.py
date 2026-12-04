@@ -76,35 +76,35 @@ COLORS = [
 ]
 
 
-def _get_save_paths():
-    candidates = [
+def _resolve_save_paths():
+    env_candidates = [
         os.getenv("FLET_APP_STORAGE_DATA"),
         os.getenv("FLET_APP_STORAGE_TEMP"),
-        os.getenv("APPDATA"),
         os.getenv("TMPDIR"),
-        "/tmp",
-        ".",
+        os.getenv("TEMP"),
+        os.getenv("TMP"),
     ]
-    for base in candidates:
-        if not base:
+    for base in env_candidates:
+        if not base or base.strip() in ("", "/"):
             continue
         folder = os.path.join(base, "BlockBlastMobile")
         try:
             os.makedirs(folder, exist_ok=True)
-            test_path = os.path.join(folder, ".write_test")
-            with open(test_path, "w", encoding="utf-8") as tf:
-                tf.write("ok")
-            os.remove(test_path)
+            probe = os.path.join(folder, ".probe")
+            with open(probe, "w", encoding="utf-8") as pf:
+                pf.write("1")
+            os.remove(probe)
             return (
                 os.path.join(folder, "save_data.json"),
                 os.path.join(folder, ".reset_done_v1"),
             )
         except Exception:
             continue
-    return "save_data.json", ".reset_done_v1"
+    return None, None
 
 
-SAVE_FILE, RESET_MARKER = _get_save_paths()
+SAVE_FILE, RESET_MARKER = _resolve_save_paths()
+_MEMORY_SAVE = {"best": 0, "unlocked_level": 1, "sfx_vol": 0.8}
 
 
 def _build_wav_b64(notes_hz, step_sec, amp=0.6, rate=22050):
@@ -138,30 +138,35 @@ SFX_B64 = {
 
 
 def load_save():
-    default = {"best": 0, "unlocked_level": 1, "sfx_vol": 0.8}
-    try:
-        if not os.path.exists(RESET_MARKER):
+    data = dict(_MEMORY_SAVE)
+    if SAVE_FILE and RESET_MARKER:
+        try:
+            if not os.path.exists(RESET_MARKER):
+                if os.path.exists(SAVE_FILE):
+                    os.remove(SAVE_FILE)
+                with open(RESET_MARKER, "w", encoding="utf-8") as f:
+                    f.write("reset")
+        except Exception:
+            pass
+
+        try:
             if os.path.exists(SAVE_FILE):
-                os.remove(SAVE_FILE)
-            with open(RESET_MARKER, "w", encoding="utf-8") as f:
-                f.write("reset")
-    except Exception:
-        pass
+                with open(SAVE_FILE, "r", encoding="utf-8") as f:
+                    data.update(json.load(f))
+        except Exception:
+            pass
 
-    try:
-        if os.path.exists(SAVE_FILE):
-            with open(SAVE_FILE, "r", encoding="utf-8") as f:
-                default.update(json.load(f))
-    except Exception:
-        pass
-
-    default["best"] = max(0, int(default.get("best", 0)))
-    default["unlocked_level"] = min(len(LEVELS), max(1, int(default.get("unlocked_level", 1))))
-    default["sfx_vol"] = max(0.0, min(1.0, float(default.get("sfx_vol", 0.8))))
-    return default
+    data["best"] = max(0, int(data.get("best", 0)))
+    data["unlocked_level"] = min(len(LEVELS), max(1, int(data.get("unlocked_level", 1))))
+    data["sfx_vol"] = max(0.0, min(1.0, float(data.get("sfx_vol", 0.8))))
+    _MEMORY_SAVE.update(data)
+    return data
 
 
 def save_game(data):
+    _MEMORY_SAVE.update(data)
+    if not SAVE_FILE:
+        return
     try:
         with open(SAVE_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
@@ -521,4 +526,3 @@ def main(page: ft.Page):
 
 if __name__ == "__main__":
     ft.app(target=main)
-
