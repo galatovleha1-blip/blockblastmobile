@@ -7,7 +7,11 @@ import random
 import struct
 import wave
 import flet as ft
-import flet_audio as fta
+
+try:
+    import flet_audio as fta
+except Exception:
+    fta = None
 
 GRID_SIZE = 8
 LEVELS = [
@@ -74,6 +78,14 @@ COLORS = [
     "#767CFF",
     "#CC66FF",
 ]
+
+
+def _make_border(width: int, color: str):
+    if hasattr(ft, "Border") and hasattr(ft.Border, "all"):
+        return ft.Border.all(width, color)
+    if hasattr(ft, "border") and hasattr(ft.border, "all"):
+        return ft.border.all(width, color)
+    return None
 
 
 def _resolve_save_file():
@@ -173,17 +185,18 @@ def main(page: ft.Page):
     state = load_save()
     audio_players = {}
 
-    for name, b64_data in SFX_B64.items():
-        try:
-            player = fta.Audio(
-                src=f"data:audio/wav;base64,{b64_data}",
-                autoplay=False,
-                volume=state["sfx_vol"],
-            )
-            audio_players[name] = player
-            page.overlay.append(player)
-        except Exception:
-            pass
+    if fta is not None and hasattr(page, "services"):
+        for name, b64_data in SFX_B64.items():
+            try:
+                player = fta.Audio(
+                    src=f"data:audio/wav;base64,{b64_data}",
+                    autoplay=False,
+                    volume=state["sfx_vol"],
+                )
+                page.services.append(player)
+                audio_players[name] = player
+            except Exception:
+                pass
 
     def play_sfx(name: str):
         if state["sfx_vol"] <= 0.01:
@@ -300,7 +313,7 @@ def main(page: ft.Page):
                         ft.Container(
                             width=13,
                             height=13,
-                            bgcolor=color if filled else ft.Colors.TRANSPARENT,
+                            bgcolor=color if filled else "transparent",
                             border_radius=3,
                         )
                     )
@@ -311,7 +324,7 @@ def main(page: ft.Page):
                     content=ft.Column(mini_rows, spacing=2, tight=True),
                     padding=7,
                     bgcolor="#202842",
-                    border=ft.border.all(2, "#48C3FF" if is_sel else "#2D3758"),
+                    border=_make_border(2, "#48C3FF" if is_sel else "#2D3758"),
                     border_radius=10,
                     on_click=lambda e, i=idx: select_piece(i),
                 )
